@@ -1,0 +1,14 @@
+#!/bin/bash
+# rk3588-cache - drop page cache / dentries / inodes so that every measured cell starts cold
+# usage: sudo rk3588-cache
+#
+# Rationale: the model file is a few GB and the board has limited RAM; without dropping
+# the cache the second configuration measured in a batch is served partly from page cache,
+# which inflates throughput relative to the first one. Every sweep script calls this
+# immediately before each cell.
+set -uo pipefail
+[ "$(id -u)" -eq 0 ] || { echo "root required, run with sudo" >&2; exit 1; }
+sync
+echo 3 > /proc/sys/vm/drop_caches
+echo "page cache dropped"
+free -h | head -2

@@ -1,0 +1,115 @@
+#!/bin/bash
+# rk3588-freq - controlled clock pinning for RK3588 (root only)
+# usage: sudo rk3588-freq {lock|unlock|status} [cpu_khz] [npu_hz] [ddr_hz]
+#
+# lock : pin CPU policies / NPU / DMC / GPU to a fixed frequency, governor=performance
+# unlock: restore the on-demand governors shipped by Rockchip
+# status: dump the current governor and frequency of every controllable domain,
+#         plus all thermal zones (used as the temperature trace in the sweep scripts)
+#
+# Providing no argument to lock() falls back to the top frequency reported by
+# available_frequencies / cpuinfo_max_freq, i.e. "pin to max".
+set -uo pipefail
+
+CPU_POLICIES="0 4 6"
+NPU=/sys/class/devfreq/fdab0000.npu
+GPU=/sys/class/devfreq/fb000000.gpu
+DMC=/sys/class/devfreq/dmc
+
+# status is read-only, so it deliberately does not require root: that is what makes
+# `sudo rk3588-freq lock && rk3588-freq status` usable as a post-condition check.
+need_root() {
+  [ "$(id -u)" -eq 0 ] || { echo "root required, run with sudo" >&2; exit 1; }
+}
+
+status() {
+  local found=0
+  echo "== CPU =="
+  for p in $CPU_POLICIES; do
+    b=/sys/devices/system/cpu/cpufreq/policy$p
+    if [ -d "$b" ]; then
+      found=1
+      echo "  policy$p: gov=$(cat $b/scaling_governor) cur=$(cat $b/scaling_cur_freq) min=$(cat $b/scaling_min_freq) max=$(cat $b/scaling_max_freq)"
+    else
+      echo "  policy$p: absent"
+    fi
+  done
+  echo "== devfreq =="
+  for d in $NPU $GPU $DMC; do
+    if [ -d "$d" ]; then
+      found=1
+      echo "  $(cat $d/name 2>/dev/null || basename $d): gov=$(cat $d/governor 2>/dev/null) cur=$(cat $d/cur_freq 2>/dev/null) min=$(cat $d/min_freq 2>/dev/null) max=$(cat $d/max_freq 2>/dev/null)"
+    else
+      echo "  $(basename $d): absent"
+    fi
+  done
+  echo "== temps =="
+  if ls /sys/class/thermal/thermal_zone* >/dev/null 2>&1; then
+    for z in /sys/class/thermal/thermal_zone*; do
+      printf "  %-16s %sC\n" "$(cat $z/type 2>/dev/null)" "$(( $(cat $z/temp 2>/dev/null || echo 0) / 1000 ))"
+    done
+  else
+    echo "  no thermal zones"
+  fi
+  # Non-zero exit only when nothing at all was found, so a caller can branch on it.
+  [ "$found" -eq 1 ] || { echo "no cpufreq/devfreq nodes found - is this an RK3588 board?" >&2; return 1; }
+  return 0
+}
+
+lock() {
+  need_root
+  local cpu_khz="${1:-}" npu_hz="${2:-}" ddr_hz="${3:-}" t top
+  echo "== lock CPU =="
+  for p in $CPU_POLICIES; do
+    b=/sys/devices/system/cpu/cpufreq/policy$p
+    [ -d "$b" ] || continue
+    t="${cpu_khz:-$(cat $b/cpuinfo_max_freq)}"
+    echo performance > "$b/scaling_governor" 2>/dev/null
+    echo "$t" > "$b/scaling_max_freq" 2>/dev/null
+    echo "$t" > "$b/scaling_min_freq" 2>/dev/null
+    echo "  policy$p -> $(cat $b/scaling_cur_freq) KHz gov=$(cat $b/scaling_governor)"
+  done
+  echo "== lock devfreq =="
+  if [ -d "$NPU" ]; then
+    top="${npu_hz:-$(awk '{print $NF}' $NPU/available_frequencies)}"
+    echo "$top" > "$NPU/min_freq" 2>/dev/null
+    echo "$top" > "$NPU/max_freq" 2>/dev/null
+    echo performance > "$NPU/governor" 2>/dev/null
+    echo "  npu -> $(cat $NPU/cur_freq) Hz"
+  fi
+  if [ -d "$DMC" ]; then
+    top="${ddr_hz:-$(awk '{print $NF}' $DMC/available_frequencies)}"
+    echo "$top" > "$DMC/min_freq" 2>/dev/null
+    echo "$top" > "$DMC/max_freq" 2>/dev/null
+    echo performance > "$DMC/governor" 2>/dev/null
+    echo "  dmc -> $(cat $DMC/cur_freq) Hz"
+  fi
+  if [ -d "$GPU" ]; then
+    echo performance > "$GPU/governor" 2>/dev/null
+    echo "  gpu -> $(cat $GPU/cur_freq) Hz"
+  fi
+  echo "== clock pinned =="
+}
+
+unlock() {
+  need_root
+  local b
+  for p in $CPU_POLICIES; do
+    b=/sys/devices/system/cpu/cpufreq/policy$p
+    [ -d "$b" ] || continue
+    echo "$(cat $b/cpuinfo_min_freq)" > "$b/scaling_min_freq" 2>/dev/null
+    echo "$(cat $b/cpuinfo_max_freq)" > "$b/scaling_max_freq" 2>/dev/null
+    echo ondemand > "$b/scaling_governor" 2>/dev/null
+  done
+  [ -d "$NPU" ] && { echo 300000000 > "$NPU/min_freq" 2>/dev/null; echo rknpu_ondemand > "$NPU/governor" 2>/dev/null; }
+  [ -d "$DMC" ] && { echo 528000000 > "$DMC/min_freq" 2>/dev/null; echo dmc_ondemand > "$DMC/governor" 2>/dev/null; }
+  [ -d "$GPU" ] && echo simple_ondemand > "$GPU/governor" 2>/dev/null
+  echo "dynamic scaling restored"
+}
+
+case "${1:-status}" in
+  lock)   shift; lock "$@" ;;
+  unlock) unlock ;;
+  status|"") status ;;
+  *) echo "usage: sudo $0 {lock|unlock|status} [cpu_khz] [npu_hz] [ddr_hz]" >&2; exit 2 ;;
+esac

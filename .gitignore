@@ -1,0 +1,46 @@
+# ---- build output ----
+bin/
+*.o
+*.a
+*.so
+
+# ---- model artifacts (large, never committed) ----
+models/
+*.rkllm
+*.gguf
+*.onnx
+*.safetensors
+
+# ---- logs / results / raw dumps ----
+logs/
+results/
+dumps/
+data/
+*.log
+*.bin
+*.rknn
+
+# ---- corpora ----
+datasets/*.txt
+datasets/**/*.txt
+!datasets/README.md
+
+# ---- python ----
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+venv/
+.venv/
+
+# ---- editors / OS ----
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ---- local overrides ----
+.env
+*.local
+configs/env.local.sh
