@@ -156,4 +156,3 @@ provenance written next to each.
   new batch with a new suffix and a note saying what changed.
 - The repository ships no measured results. Numbers in a report are only comparable to numbers
   produced by the same scripts, same clock settings, and same corpus hash.
-*（内容由AI生成，仅供参考）*

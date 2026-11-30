@@ -57,4 +57,3 @@ so the last chunk is not entirely warm-up.
 
 Any coherent English text of similar length gives the same pipeline and a comparable shape of
 result; record the corpus hash alongside your own results so future runs stay comparable.
-*（内容由AI生成，仅供参考）*

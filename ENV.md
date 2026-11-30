@@ -176,4 +176,3 @@ placeholders — fill in your own and do not commit them.
 - **`pip install` on the board to "just" get numpy for one script**: the C++ port exists for this.
 - **Relying on `LD_LIBRARY_PATH` from an interactive shell**: non-interactive runs (cron, tmux
   detached, systemd) will not see it. The rpath is the fix.
-*（内容由AI生成，仅供参考）*

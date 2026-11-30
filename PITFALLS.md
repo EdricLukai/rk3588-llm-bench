@@ -166,4 +166,3 @@ needed after fixing a harness bug, note in the report which batch supersedes whi
 applies to corpus changes: a new corpus invalidates PPL/KLD comparison with older runs, while
 throughput measurements (which use a synthetic token stream) are unaffected by the corpus change
 — state that distinction instead of assuming the whole batch is stale.
-*（内容由AI生成，仅供参考）*

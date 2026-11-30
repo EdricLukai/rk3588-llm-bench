@@ -114,4 +114,3 @@ version, NPU driver, root for clock and cache control. Host: Python 3.10 + RKLLM
 MIT — see [LICENSE](LICENSE). The RKLLM runtime, the NPU driver and the model weights are not
 covered by this license and keep their own terms; nothing from those packages is redistributed
 here. Converted weights remain subject to the licence of the original checkpoint.
-*（内容由AI生成，仅供参考）*
